@@ -1,7 +1,9 @@
-FROM debian:stable
+FROM debian:stable-slim
 
-RUN apt update -y
-RUN apt install -y etcd-server etcd-client supervisor curl jq nano
+RUN apt-get update -y \
+ && apt-get install -y --no-install-recommends \
+      etcd-server etcd-client supervisor curl jq nano \
+ && rm -rf /var/lib/apt/lists/* /var/cache/apt /var/cache/debconf
 
 COPY supervisord-etcd.conf /etc/supervisor/conf.d/supervisord.conf
 
