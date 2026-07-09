@@ -1,0 +1,150 @@
+services:
+  etcd1:
+    build:
+      context: .
+      dockerfile: etcd.Dockerfile
+    image: training-etcd:latest
+    container_name: etcd1
+    hostname: etcd1
+    volumes:
+      - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
+      - etcd1_data:/var/lib/etcd
+    environment:
+      ETCD_NAME: etcd1
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd1:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd1:2380
+      ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
+      ETCD_INITIAL_CLUSTER_STATE: new
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cluster
+
+  etcd2:
+    build:
+      context: .
+      dockerfile: etcd.Dockerfile
+    image: training-etcd:latest
+    container_name: etcd2
+    hostname: etcd2
+    volumes:
+      - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
+      - etcd2_data:/var/lib/etcd
+    environment:
+      ETCD_NAME: etcd2
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd2:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd2:2380
+      ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
+      ETCD_INITIAL_CLUSTER_STATE: new
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cluster
+
+  etcd3:
+    build:
+      context: .
+      dockerfile: etcd.Dockerfile
+    image: training-etcd:latest
+    container_name: etcd3
+    hostname: etcd3
+    volumes:
+      - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
+      - etcd3_data:/var/lib/etcd
+    environment:
+      ETCD_NAME: etcd3
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd3:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd3:2380
+      ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
+      ETCD_INITIAL_CLUSTER_STATE: new
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cluster
+
+  patroni1:
+    build:
+      context: .
+      dockerfile: patroni.Dockerfile
+    image: training-patroni:latest
+    container_name: patroni1
+    hostname: patroni1
+    volumes:
+      - ./supervisord-patroni.conf:/etc/supervisor/conf.d/supervisord.conf:ro
+      - patroni1_data:/var/lib/postgresql/18
+    environment:
+      PATRONI_NAME: patroni1
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni1:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni1:5432
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8008/liveness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - cluster
+
+  patroni2:
+    build:
+      context: .
+      dockerfile: patroni.Dockerfile
+    image: training-patroni:latest
+    container_name: patroni2
+    hostname: patroni2
+    volumes:
+      - ./supervisord-patroni.conf:/etc/supervisor/conf.d/supervisord.conf:ro
+      - patroni2_data:/var/lib/postgresql/18
+    environment:
+      PATRONI_NAME: patroni2
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni2:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni2:5432
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8008/liveness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - cluster
+
+volumes:
+  etcd1_data:
+  etcd2_data:
+  etcd3_data:
+  patroni1_data:
+  patroni2_data:
+
+networks:
+  cluster:
+    driver: bridge
