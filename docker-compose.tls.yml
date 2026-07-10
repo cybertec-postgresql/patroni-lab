@@ -1,7 +1,7 @@
 # TLS-enabled variant. Same image as docker-compose.yml, but:
 #   - bind-mounts ./tls onto /mnt/tls-host:ro so the entrypoint scripts
 #     stage certs into /etc/<svc>/tls/ with the right perms
-#   - bind-mounts ./patroni.tls.yml over /etc/patroni/patroni.yml:ro so
+#   - bind-mounts ./patroni/tls.yml over /etc/patroni/patroni.yml:ro so
 #     patroni picks up the TLS settings (ssl=on, etcd3.protocol=https,
 #     REST API certs, hostssl pg_hba)
 #   - flips every URL and listener to https://, adds the etcd TLS env
@@ -106,7 +106,7 @@ services:
     hostname: patroni1
     volumes:
       - ./tls:/mnt/tls-host:ro
-      - ./patroni.tls.yml:/etc/patroni/patroni.yml:ro
+      - ./patroni/tls.yml:/etc/patroni/patroni.yml:ro
       - patroni1_data:/var/lib/postgresql/18
     environment:
       PATRONI_NAME: patroni1
@@ -119,7 +119,7 @@ services:
     hostname: patroni2
     volumes:
       - ./tls:/mnt/tls-host:ro
-      - ./patroni.tls.yml:/etc/patroni/patroni.yml:ro
+      - ./patroni/tls.yml:/etc/patroni/patroni.yml:ro
       - patroni2_data:/var/lib/postgresql/18
     environment:
       PATRONI_NAME: patroni2

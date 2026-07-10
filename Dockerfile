@@ -18,21 +18,21 @@ RUN apt-get update -y \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt /var/cache/debconf
 
 # Solo patroni config is baked in (1 etcd endpoint, name + connect_address
-# hardcoded). Multi-node compose files bind-mount patroni.multi.yml or
-# patroni.tls.yml over this file when they need the per-node config.
-COPY patroni.yml /etc/patroni/patroni.yml
+# hardcoded). Multi-node compose files bind-mount patroni/multi.yml or
+# patroni/tls.yml over this file when they need the per-node config.
+COPY patroni/solo.yml /etc/patroni/patroni.yml
 
 # All three supervisord configs live in the image. Each entrypoint installs
 # the one it needs into /etc/supervisor/conf.d/. supervisord-all.conf is
 # the default and runs both etcd and patroni together (used by 'docker run'
 # and by docker-compose.solo.yml).
-COPY supervisord-etcd.conf    /etc/training/supervisord-etcd.conf
-COPY supervisord-patroni.conf /etc/training/supervisord-patroni.conf
-COPY supervisord-all.conf     /etc/training/supervisord-all.conf
+COPY supervisord/etcd.conf    /etc/training/supervisord-etcd.conf
+COPY supervisord/patroni.conf /etc/training/supervisord-patroni.conf
+COPY supervisord/all.conf     /etc/training/supervisord-all.conf
 
-COPY docker-entrypoint-etcd.sh    /usr/local/bin/
-COPY docker-entrypoint-patroni.sh /usr/local/bin/
-COPY docker-entrypoint-all.sh     /usr/local/bin/
+COPY entrypoint/etcd.sh    /usr/local/bin/docker-entrypoint-etcd.sh
+COPY entrypoint/patroni.sh /usr/local/bin/docker-entrypoint-patroni.sh
+COPY entrypoint/all.sh     /usr/local/bin/docker-entrypoint-all.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint-*.sh \
  && mkdir -p /var/lib/postgresql/18 /var/lib/postgresql/.config/patroni /root/.config/patroni \
  && chown postgres:postgres /var/lib/postgresql/18 \

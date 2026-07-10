@@ -15,7 +15,7 @@ Do not run this configuration in production.
 | **TLS**   | _not provided_ | [`docker compose -f docker-compose.tls.yml`](#variant-4-multi-node-tls-with-docker-compose) |
 
 All four use the same `patroni-lab:latest` image. The compose files only differ
-in which `patroni.yml` they bind-mount and which ports / env vars they set.
+in which `patroni/<variant>.yml` they bind-mount and which ports / env vars they set.
 
 You need **Docker** with the compose plugin. To run multi-node or the TLS
 variant you also need at least 2 GB of free RAM.
@@ -51,7 +51,7 @@ curl -s http://127.0.0.1:8008/cluster | jq
 docker exec patroni-lab etcdctl endpoint health
 ```
 
-Sandbox credentials (see `patroni.yml`): `postgres` / `postgres` for the
+Sandbox credentials (see `patroni/solo.yml`): `postgres` / `postgres` for the
 superuser and replication, `postgres` / `postgres` for pg_hba `peer` over
 `local`.
 
@@ -86,7 +86,7 @@ docker compose -f docker-compose.solo.yml down -v
 ## Variant 3: multi-node plain with `docker compose`
 
 Three etcd members (`etcd1`, `etcd2`, `etcd3`) and two Patroni nodes
-(`patroni1`, `patroni2`) on a private bridge network. `patroni.multi.yml`
+(`patroni1`, `patroni2`) on a private bridge network. `patroni/multi.yml`
 is bind-mounted over the baked-in solo config so each Patroni node has the
 3-endpoint etcd hosts list.
 
@@ -124,7 +124,7 @@ The TLS compose file bind-mounts `./tls/` onto `/mnt/tls-host:ro`; the
 entrypoint scripts stage the certs into `/etc/etcd/tls/` and
 `/etc/patroni/tls/` with the perms each service needs (etcd: mode 0644
 owned by root; Patroni: keys mode 0600 owned by `postgres` because that's
-what PostgreSQL demands). It also bind-mounts `./patroni.tls.yml` over the
+what PostgreSQL demands). It also bind-mounts `./patroni/tls.yml` over the
 in-image solo patroni config.
 
 ```sh
@@ -215,21 +215,21 @@ or `patroni1` (variants 3 and 4).
 ## File layout
 
 - `Dockerfile` — single Debian image containing etcd, PostgreSQL 18, Patroni,
-  and supervisor. The baked-in `patroni.yml` is the solo config; the default
-  entrypoint (`docker-entrypoint-all.sh`) runs both etcd and Patroni together.
-- `docker-entrypoint-etcd.sh` — entrypoint for the etcd-only containers in
-  the multi-node setups. Stages TLS if mounted, installs
-  `supervisord-etcd.conf`, execs supervisord.
-- `docker-entrypoint-patroni.sh` — same idea for the Patroni containers.
-- `docker-entrypoint-all.sh` — default entrypoint. Runs etcd + Patroni under
-  one supervisord.
-- `patroni.yml` — solo Patroni config (1 etcd endpoint at `127.0.0.1:2379`,
+  and supervisor. The baked-in `patroni/solo.yml` is the solo config; the
+  default entrypoint (`entrypoint/all.sh`) runs both etcd and Patroni together.
+- `entrypoint/etcd.sh` — entrypoint for the etcd-only containers in the
+  multi-node setups. Stages TLS if mounted, installs `supervisord/etcd.conf`,
+  execs supervisord.
+- `entrypoint/patroni.sh` — same idea for the Patroni containers.
+- `entrypoint/all.sh` — default entrypoint. Runs etcd + Patroni under one
+  supervisord.
+- `patroni/solo.yml` — solo Patroni config (1 etcd endpoint at `127.0.0.1:2379`,
   `name: patroni1`, `connect_address` hardcoded). Baked into the image.
-- `patroni.multi.yml` — multi-node plain Patroni config. Bind-mounted by
+- `patroni/multi.yml` — multi-node plain Patroni config. Bind-mounted by
   `docker-compose.yml`.
-- `patroni.tls.yml` — multi-node TLS Patroni config. Bind-mounted by
+- `patroni/tls.yml` — multi-node TLS Patroni config. Bind-mounted by
   `docker-compose.tls.yml`.
-- `supervisord-etcd.conf`, `supervisord-patroni.conf`, `supervisord-all.conf`
+- `supervisord/etcd.conf`, `supervisord/patroni.conf`, `supervisord/all.conf`
   — picked by the respective entrypoints.
 - `docker-compose.yml` — multi-node plain.
 - `docker-compose.tls.yml` — multi-node TLS.
