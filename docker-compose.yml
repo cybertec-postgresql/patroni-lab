@@ -11,15 +11,23 @@ services:
       - etcd1_data:/var/lib/etcd
     environment:
       ETCD_NAME: etcd1
-      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
-      ETCD_ADVERTISE_CLIENT_URLS: http://etcd1:2379
-      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
-      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd1:2380
-      ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      ETCD_LISTEN_CLIENT_URLS: https://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: https://etcd1:2379
+      ETCD_LISTEN_PEER_URLS: https://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: https://etcd1:2380
+      ETCD_INITIAL_CLUSTER: etcd1=https://etcd1:2380,etcd2=https://etcd2:2380,etcd3=https://etcd3:2380
       ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
       ETCD_INITIAL_CLUSTER_STATE: new
+      ETCD_CERT_FILE: /etc/etcd/tls/server.crt
+      ETCD_KEY_FILE: /etc/etcd/tls/server.key
+      ETCD_TRUSTED_CA_FILE: /etc/etcd/tls/ca.crt
+      ETCD_CLIENT_CERT_AUTH: "true"
+      ETCD_PEER_CERT_FILE: /etc/etcd/tls/server.crt
+      ETCD_PEER_KEY_FILE: /etc/etcd/tls/server.key
+      ETCD_PEER_TRUSTED_CA_FILE: /etc/etcd/tls/ca.crt
+      ETCD_PEER_CLIENT_CERT_AUTH: "true"
     healthcheck:
-      test: ["CMD", "etcdctl", "endpoint", "health"]
+      test: ["CMD", "etcdctl", "--endpoints=https://127.0.0.1:2379", "--cacert=/etc/etcd/tls/ca.crt", "--cert=/etc/etcd/tls/server.crt", "--key=/etc/etcd/tls/server.key", "endpoint", "health"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -38,15 +46,23 @@ services:
       - etcd2_data:/var/lib/etcd
     environment:
       ETCD_NAME: etcd2
-      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
-      ETCD_ADVERTISE_CLIENT_URLS: http://etcd2:2379
-      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
-      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd2:2380
-      ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      ETCD_LISTEN_CLIENT_URLS: https://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: https://etcd2:2379
+      ETCD_LISTEN_PEER_URLS: https://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: https://etcd2:2380
+      ETCD_INITIAL_CLUSTER: etcd1=https://etcd1:2380,etcd2=https://etcd2:2380,etcd3=https://etcd3:2380
       ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
       ETCD_INITIAL_CLUSTER_STATE: new
+      ETCD_CERT_FILE: /etc/etcd/tls/server.crt
+      ETCD_KEY_FILE: /etc/etcd/tls/server.key
+      ETCD_TRUSTED_CA_FILE: /etc/etcd/tls/ca.crt
+      ETCD_CLIENT_CERT_AUTH: "true"
+      ETCD_PEER_CERT_FILE: /etc/etcd/tls/server.crt
+      ETCD_PEER_KEY_FILE: /etc/etcd/tls/server.key
+      ETCD_PEER_TRUSTED_CA_FILE: /etc/etcd/tls/ca.crt
+      ETCD_PEER_CLIENT_CERT_AUTH: "true"
     healthcheck:
-      test: ["CMD", "etcdctl", "endpoint", "health"]
+      test: ["CMD", "etcdctl", "--endpoints=https://127.0.0.1:2379", "--cacert=/etc/etcd/tls/ca.crt", "--cert=/etc/etcd/tls/server.crt", "--key=/etc/etcd/tls/server.key", "endpoint", "health"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -65,15 +81,23 @@ services:
       - etcd3_data:/var/lib/etcd
     environment:
       ETCD_NAME: etcd3
-      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
-      ETCD_ADVERTISE_CLIENT_URLS: http://etcd3:2379
-      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
-      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd3:2380
-      ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      ETCD_LISTEN_CLIENT_URLS: https://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: https://etcd3:2379
+      ETCD_LISTEN_PEER_URLS: https://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: https://etcd3:2380
+      ETCD_INITIAL_CLUSTER: etcd1=https://etcd1:2380,etcd2=https://etcd2:2380,etcd3=https://etcd3:2380
       ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
       ETCD_INITIAL_CLUSTER_STATE: new
+      ETCD_CERT_FILE: /etc/etcd/tls/server.crt
+      ETCD_KEY_FILE: /etc/etcd/tls/server.key
+      ETCD_TRUSTED_CA_FILE: /etc/etcd/tls/ca.crt
+      ETCD_CLIENT_CERT_AUTH: "true"
+      ETCD_PEER_CERT_FILE: /etc/etcd/tls/server.crt
+      ETCD_PEER_KEY_FILE: /etc/etcd/tls/server.key
+      ETCD_PEER_TRUSTED_CA_FILE: /etc/etcd/tls/ca.crt
+      ETCD_PEER_CLIENT_CERT_AUTH: "true"
     healthcheck:
-      test: ["CMD", "etcdctl", "endpoint", "health"]
+      test: ["CMD", "etcdctl", "--endpoints=https://127.0.0.1:2379", "--cacert=/etc/etcd/tls/ca.crt", "--cert=/etc/etcd/tls/server.crt", "--key=/etc/etcd/tls/server.key", "endpoint", "health"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -102,7 +126,7 @@ services:
       etcd3:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8008/liveness || exit 1"]
+      test: ["CMD-SHELL", "curl -fs --cacert /etc/patroni/tls/ca.crt https://localhost:8008/liveness || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -131,7 +155,7 @@ services:
       etcd3:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8008/liveness || exit 1"]
+      test: ["CMD-SHELL", "curl -fs --cacert /etc/patroni/tls/ca.crt https://localhost:8008/liveness || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 6
