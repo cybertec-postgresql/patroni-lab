@@ -2,7 +2,7 @@ x-image: &image
   build:
     context: .
     dockerfile: Dockerfile
-  image: training:latest
+  image: patroni-lab:latest
 
 x-etcd-common: &etcd-common
   <<: *image

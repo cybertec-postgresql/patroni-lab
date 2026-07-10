@@ -1,7 +1,7 @@
 FROM debian:stable-slim
 
 # Single image for the whole project. Two ways to use it:
-#   - 'docker run training:latest' -> one container running one etcd
+#   - 'docker run patroni-lab:latest' -> one container running one etcd
 #     member and one Patroni-managed PostgreSQL. Sensible defaults below
 #     make this work without any env vars.
 #   - The compose files in this repo override the entrypoint per service

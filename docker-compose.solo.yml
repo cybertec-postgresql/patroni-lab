@@ -3,10 +3,10 @@
 # experimentation when you don't need a multi-node cluster.
 #
 # This is now the image's default behavior -- you can also do:
-#   docker run -d --name patroni -p 5432:5432 -p 8008:8008 -p 2379:2379 \
-#     -v training_pg:/var/lib/postgresql/18 \
-#     -v training_etcd:/var/lib/etcd \
-#     training:latest
+#   docker run -d --name patroni-lab -p 5432:5432 -p 8008:8008 -p 2379:2379 \
+#     -v patroni-lab_pg:/var/lib/postgresql/18 \
+#     -v patroni-lab_etcd:/var/lib/etcd \
+#     patroni-lab:latest
 #
 # Bring it up with:
 #   docker compose -f docker-compose.solo.yml up -d
@@ -15,7 +15,7 @@ x-image: &image
   build:
     context: .
     dockerfile: Dockerfile
-  image: training:latest
+  image: patroni-lab:latest
 
 services:
   patroni:

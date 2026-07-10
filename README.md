@@ -14,7 +14,7 @@ Do not run this configuration in production.
 | **Plain** | [`docker run`](#variant-1-single-node-with-docker-run) **or** [`docker compose -f docker-compose.solo.yml`](#variant-2-single-node-with-docker-compose) | [`docker compose`](#variant-3-multi-node-plain-with-docker-compose) |
 | **TLS**   | _not provided_ | [`docker compose -f docker-compose.tls.yml`](#variant-4-multi-node-tls-with-docker-compose) |
 
-All four use the same `training:latest` image. The compose files only differ
+All four use the same `patroni-lab:latest` image. The compose files only differ
 in which `patroni.yml` they bind-mount and which ports / env vars they set.
 
 You need **Docker** with the compose plugin. To run multi-node or the TLS
@@ -23,7 +23,7 @@ variant you also need at least 2 GB of free RAM.
 Build the image once (used by every variant):
 
 ```sh
-docker build -t training:latest .
+docker build -t patroni-lab:latest .
 ```
 
 ---
@@ -36,11 +36,11 @@ baked-in `/etc/patroni/patroni.yml` (solo config) and the `ENV` defaults in
 the Dockerfile do all the work.
 
 ```sh
-docker run -d --name training \
+docker run -d --name patroni-lab \
   -p 5432:5432 -p 8008:8008 -p 2379:2379 \
-  -v training_pg:/var/lib/postgresql/18 \
-  -v training_etcd:/var/lib/etcd \
-  training:latest
+  -v patroni-lab_pg:/var/lib/postgresql/18 \
+  -v patroni-lab_etcd:/var/lib/etcd \
+  patroni-lab:latest
 ```
 
 Wait ~15s for PostgreSQL to initialize, then:
@@ -48,7 +48,7 @@ Wait ~15s for PostgreSQL to initialize, then:
 ```sh
 PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c "SELECT pg_is_in_recovery();"
 curl -s http://127.0.0.1:8008/cluster | jq
-docker exec training etcdctl endpoint health
+docker exec patroni-lab etcdctl endpoint health
 ```
 
 Sandbox credentials (see `patroni.yml`): `postgres` / `postgres` for the
@@ -58,8 +58,8 @@ superuser and replication, `postgres` / `postgres` for pg_hba `peer` over
 Tear down:
 
 ```sh
-docker stop training && docker rm training
-docker volume rm training_pg training_etcd
+docker stop patroni-lab && docker rm patroni-lab
+docker volume rm patroni-lab_pg patroni-lab_etcd
 ```
 
 ---
@@ -193,7 +193,7 @@ A few commands that are useful across all variants:
 ```sh
 # Inspect the cluster state.
 docker exec patroni1 patronictl -c /etc/patroni/patroni.yml list      # multi-node
-docker exec training   patronictl -c /etc/patroni/patroni.yml list    # solo
+docker exec patroni-lab patronictl -c /etc/patroni/patroni.yml list    # solo
 
 # Write a row, then read it back from a replica to see replication working.
 docker exec -it -u postgres <container> psql -c "CREATE DATABASE demo;"
@@ -207,7 +207,7 @@ docker exec patroni2 patronictl -c /etc/patroni/patroni.yml list     # patroni2 
 docker exec patroni1 patronictl -c /etc/patroni/patroni.yml resume
 ```
 
-Replace `<container>` with `training` (variant 1) or `patroni` (variant 2)
+Replace `<container>` with `patroni-lab` (variant 1) or `patroni` (variant 2)
 or `patroni1` (variants 3 and 4).
 
 ---
