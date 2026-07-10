@@ -1,4 +1,4 @@
-# TLS-enabled variant. Same images as docker-compose.yml, but:
+# TLS-enabled variant. Same image as docker-compose.yml, but:
 #   - bind-mounts ./tls onto /mnt/tls-host:ro so the entrypoint scripts
 #     stage certs into /etc/<svc>/tls/ with the right perms
 #   - bind-mounts ./patroni.tls.yml over /etc/patroni/patroni.yml:ro so
@@ -10,11 +10,15 @@
 # Bring it up with:
 #   docker compose -f docker-compose.tls.yml up -d
 
-x-etcd-common: &etcd-common
+x-image: &image
   build:
     context: .
-    dockerfile: etcd.Dockerfile
-  image: training-etcd:latest
+    dockerfile: Dockerfile
+  image: training:latest
+
+x-etcd-common: &etcd-common
+  <<: *image
+  entrypoint: ["/usr/local/bin/docker-entrypoint-etcd.sh"]
   healthcheck:
     test: ["CMD", "etcdctl", "--endpoints=https://127.0.0.1:2379", "--cacert=/etc/etcd/tls/ca.crt", "--cert=/etc/etcd/tls/server.crt", "--key=/etc/etcd/tls/server.key", "endpoint", "health"]
     interval: 5s
@@ -39,10 +43,8 @@ x-etcd-base-env: &etcd-base-env
   ETCD_PEER_CLIENT_CERT_AUTH: "true"
 
 x-patroni-common: &patroni-common
-  build:
-    context: .
-    dockerfile: patroni.Dockerfile
-  image: training-patroni:latest
+  <<: *image
+  entrypoint: ["/usr/local/bin/docker-entrypoint-patroni.sh"]
   healthcheck:
     test: ["CMD-SHELL", "curl -fs --cacert /etc/patroni/tls/ca.crt https://localhost:8008/liveness || exit 1"]
     interval: 10s
@@ -64,7 +66,6 @@ services:
     container_name: etcd1
     hostname: etcd1
     volumes:
-      - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - ./tls:/mnt/tls-host:ro
       - etcd1_data:/var/lib/etcd
     environment:
@@ -78,7 +79,6 @@ services:
     container_name: etcd2
     hostname: etcd2
     volumes:
-      - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - ./tls:/mnt/tls-host:ro
       - etcd2_data:/var/lib/etcd
     environment:
@@ -92,7 +92,6 @@ services:
     container_name: etcd3
     hostname: etcd3
     volumes:
-      - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - ./tls:/mnt/tls-host:ro
       - etcd3_data:/var/lib/etcd
     environment:
@@ -106,7 +105,6 @@ services:
     container_name: patroni1
     hostname: patroni1
     volumes:
-      - ./supervisord-patroni.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - ./tls:/mnt/tls-host:ro
       - ./patroni.tls.yml:/etc/patroni/patroni.yml:ro
       - patroni1_data:/var/lib/postgresql/18
@@ -120,7 +118,6 @@ services:
     container_name: patroni2
     hostname: patroni2
     volumes:
-      - ./supervisord-patroni.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - ./tls:/mnt/tls-host:ro
       - ./patroni.tls.yml:/etc/patroni/patroni.yml:ro
       - patroni2_data:/var/lib/postgresql/18

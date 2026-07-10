@@ -1,8 +1,12 @@
-x-etcd-common: &etcd-common
+x-image: &image
   build:
     context: .
-    dockerfile: etcd.Dockerfile
-  image: training-etcd:latest
+    dockerfile: Dockerfile
+  image: training:latest
+
+x-etcd-common: &etcd-common
+  <<: *image
+  entrypoint: ["/usr/local/bin/docker-entrypoint-etcd.sh"]
   healthcheck:
     test: ["CMD", "etcdctl", "endpoint", "health"]
     interval: 5s
@@ -12,10 +16,8 @@ x-etcd-common: &etcd-common
     - cluster
 
 x-patroni-common: &patroni-common
-  build:
-    context: .
-    dockerfile: patroni.Dockerfile
-  image: training-patroni:latest
+  <<: *image
+  entrypoint: ["/usr/local/bin/docker-entrypoint-patroni.sh"]
   healthcheck:
     test: ["CMD-SHELL", "curl -fs http://localhost:8008/liveness || exit 1"]
     interval: 10s
@@ -37,7 +39,6 @@ services:
     container_name: etcd1
     hostname: etcd1
     volumes:
-      - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - etcd1_data:/var/lib/etcd
     environment:
       ETCD_NAME: etcd1
@@ -54,7 +55,6 @@ services:
     container_name: etcd2
     hostname: etcd2
     volumes:
-      - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - etcd2_data:/var/lib/etcd
     environment:
       ETCD_NAME: etcd2
@@ -71,7 +71,6 @@ services:
     container_name: etcd3
     hostname: etcd3
     volumes:
-      - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - etcd3_data:/var/lib/etcd
     environment:
       ETCD_NAME: etcd3
@@ -88,7 +87,6 @@ services:
     container_name: patroni1
     hostname: patroni1
     volumes:
-      - ./supervisord-patroni.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - patroni1_data:/var/lib/postgresql/18
     environment:
       PATRONI_NAME: patroni1
@@ -100,7 +98,6 @@ services:
     container_name: patroni2
     hostname: patroni2
     volumes:
-      - ./supervisord-patroni.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - patroni2_data:/var/lib/postgresql/18
     environment:
       PATRONI_NAME: patroni2

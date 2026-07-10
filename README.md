@@ -14,11 +14,13 @@ users, no Patroni REST auth. Do not run this configuration in production.
 
 ## Layout
 
-- `etcd.Dockerfile` — Debian + etcd-server + etcd-client + supervisor
-- `patroni.Dockerfile` — Debian + PGDG PostgreSQL 18 + Patroni + supervisor
-- `docker-entrypoint-etcd.sh` / `docker-entrypoint-patroni.sh` — entrypoint scripts
-  that stage TLS material from a bind-mount into the in-container location when
-  present, and otherwise no-op (so the same image works in both modes)
+- `Dockerfile` — single Debian image containing etcd, PostgreSQL 18, Patroni,
+  and supervisor. Each container picks its role via the entrypoint set in
+  compose.
+- `docker-entrypoint-etcd.sh` / `docker-entrypoint-patroni.sh` — entrypoint
+  scripts that stage TLS material from a bind-mount into the in-container
+  location when present (and otherwise no-op), then install the matching
+  supervisord config and exec supervisord.
 - `patroni.yml` — plain Patroni config, baked into the image
 - `patroni.tls.yml` — TLS Patroni config, bind-mounted over the plain one by the
   TLS compose file
