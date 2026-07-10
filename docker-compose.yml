@@ -4,30 +4,12 @@ x-etcd-common: &etcd-common
     dockerfile: etcd.Dockerfile
   image: training-etcd:latest
   healthcheck:
-    test: ["CMD", "etcdctl", "--endpoints=https://127.0.0.1:2379", "--cacert=/etc/etcd/tls/ca.crt", "--cert=/etc/etcd/tls/server.crt", "--key=/etc/etcd/tls/server.key", "endpoint", "health"]
+    test: ["CMD", "etcdctl", "endpoint", "health"]
     interval: 5s
     timeout: 5s
     retries: 10
   networks:
     - cluster
-
-# Everything in environment that is identical across all three etcd nodes.
-# Per-node values (ETCD_NAME, ETCD_ADVERTISE_*_PEER_URLS) are added on top
-# of this with another <<: merge in each service.
-x-etcd-base-env: &etcd-base-env
-  ETCD_LISTEN_CLIENT_URLS: https://0.0.0.0:2379
-  ETCD_LISTEN_PEER_URLS: https://0.0.0.0:2380
-  ETCD_INITIAL_CLUSTER: etcd1=https://etcd1:2380,etcd2=https://etcd2:2380,etcd3=https://etcd3:2380
-  ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
-  ETCD_INITIAL_CLUSTER_STATE: new
-  ETCD_CERT_FILE: /etc/etcd/tls/server.crt
-  ETCD_KEY_FILE: /etc/etcd/tls/server.key
-  ETCD_TRUSTED_CA_FILE: /etc/etcd/tls/ca.crt
-  ETCD_CLIENT_CERT_AUTH: "true"
-  ETCD_PEER_CERT_FILE: /etc/etcd/tls/server.crt
-  ETCD_PEER_KEY_FILE: /etc/etcd/tls/server.key
-  ETCD_PEER_TRUSTED_CA_FILE: /etc/etcd/tls/ca.crt
-  ETCD_PEER_CLIENT_CERT_AUTH: "true"
 
 x-patroni-common: &patroni-common
   build:
@@ -35,7 +17,7 @@ x-patroni-common: &patroni-common
     dockerfile: patroni.Dockerfile
   image: training-patroni:latest
   healthcheck:
-    test: ["CMD-SHELL", "curl -fs --cacert /etc/patroni/tls/ca.crt https://localhost:8008/liveness || exit 1"]
+    test: ["CMD-SHELL", "curl -fs http://localhost:8008/liveness || exit 1"]
     interval: 10s
     timeout: 5s
     retries: 6
@@ -58,10 +40,14 @@ services:
       - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - etcd1_data:/var/lib/etcd
     environment:
-      <<: *etcd-base-env
       ETCD_NAME: etcd1
-      ETCD_ADVERTISE_CLIENT_URLS: https://etcd1:2379
-      ETCD_INITIAL_ADVERTISE_PEER_URLS: https://etcd1:2380
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd1:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd1:2380
+      ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
+      ETCD_INITIAL_CLUSTER_STATE: new
 
   etcd2:
     <<: *etcd-common
@@ -71,10 +57,14 @@ services:
       - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - etcd2_data:/var/lib/etcd
     environment:
-      <<: *etcd-base-env
       ETCD_NAME: etcd2
-      ETCD_ADVERTISE_CLIENT_URLS: https://etcd2:2379
-      ETCD_INITIAL_ADVERTISE_PEER_URLS: https://etcd2:2380
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd2:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd2:2380
+      ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
+      ETCD_INITIAL_CLUSTER_STATE: new
 
   etcd3:
     <<: *etcd-common
@@ -84,10 +74,14 @@ services:
       - ./supervisord-etcd.conf:/etc/supervisor/conf.d/supervisord.conf:ro
       - etcd3_data:/var/lib/etcd
     environment:
-      <<: *etcd-base-env
       ETCD_NAME: etcd3
-      ETCD_ADVERTISE_CLIENT_URLS: https://etcd3:2379
-      ETCD_INITIAL_ADVERTISE_PEER_URLS: https://etcd3:2380
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd3:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd3:2380
+      ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
+      ETCD_INITIAL_CLUSTER_STATE: new
 
   patroni1:
     <<: *patroni-common

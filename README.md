@@ -1,63 +1,37 @@
 # Patroni + etcd tutorial cluster
 
 A small sandbox for learning etcd and Patroni. Three etcd nodes form a Raft-consensus
-cluster over TLS, and two Patroni nodes use it as the DCS (distributed configuration
-store) to manage a PostgreSQL cluster — also over TLS, end to end.
+cluster, and two Patroni nodes use it as the DCS (distributed configuration store)
+to manage a PostgreSQL cluster.
 
-**Sandbox only.** Self-signed CA, simple passwords, no host port mappings, no
-etcd users, no Patroni REST auth. Do not run this configuration in production.
+TLS is **optional**. The default `docker-compose.yml` runs everything over plain HTTP,
+so you can focus on the basics. `docker-compose.tls.yml` flips every link to HTTPS
+using a self-signed CA and one shared cert. The two files share the same images.
+
+**Sandbox only.** When run plain: no auth, weak passwords, no host port mappings.
+When run with TLS: self-signed CA, weak passwords, no host port mappings, no etcd
+users, no Patroni REST auth. Do not run this configuration in production.
 
 ## Layout
 
 - `etcd.Dockerfile` — Debian + etcd-server + etcd-client + supervisor
 - `patroni.Dockerfile` — Debian + PGDG PostgreSQL 18 + Patroni + supervisor
-- `patroni.yml` — single shared Patroni config used by both patroni nodes
+- `docker-entrypoint-etcd.sh` / `docker-entrypoint-patroni.sh` — entrypoint scripts
+  that stage TLS material from a bind-mount into the in-container location when
+  present, and otherwise no-op (so the same image works in both modes)
+- `patroni.yml` — plain Patroni config, baked into the image
+- `patroni.tls.yml` — TLS Patroni config, bind-mounted over the plain one by the
+  TLS compose file
 - `supervisord-etcd.conf` — runs `etcd` inside each etcd container
 - `supervisord-patroni.conf` — runs `patroni /etc/patroni/patroni.yml` (as the `postgres` user) inside each patroni container
-- `docker-compose.yml` — five services on a single `cluster` bridge network
-- `tls/` — the generated CA and shared server/client cert (see "TLS" below)
-- `generate-certs.sh` — re-creates the contents of `tls/`
+- `docker-compose.yml` — plain mode (default)
+- `docker-compose.tls.yml` — TLS mode, standalone (not an override)
+- `tls/`, `generate-certs.sh` — generated CA and shared cert (only used by TLS mode)
 
 Per-node identity (the `name` field and the `*_connect_address` values) is set
 through `PATRONI_*` env vars in compose; the YAML is identical on both nodes.
 
-## TLS
-
-Everything talks TLS, with **one** self-signed CA and **one** shared cert
-that is used both as a server cert (etcd peer + client, Patroni REST,
-PostgreSQL) and as a client cert (Patroni → etcd). The cert has
-`extendedKeyUsage=serverAuth,clientAuth` and SANs covering
-`etcd1`, `etcd2`, `etcd3`, `localhost`, `127.0.0.1`.
-
-| Surface | Server side | Client side |
-|---|---|---|
-| etcd peer (2380) | `ssl=on`, cert signed by CA, `--peer-client-cert-auth=true` | every etcd node presents the same cert |
-| etcd client (2379) | `ssl=on`, cert signed by CA, `--client-cert-auth=true` | Patroni presents the same cert (via `etcd3.cert`) |
-| Patroni REST (8008) | `ssl=on` via `restapi.certfile/keyfile` | anything inside the cluster talks HTTPS; the docker healthcheck uses `curl --cacert` |
-| PostgreSQL (5432) | `ssl=on`, cert signed by CA | connections inside the cluster negotiate TLS (libpq `sslmode=prefer`) |
-
-`pg_hba` only has `hostssl` rules, so plain TCP connections to PostgreSQL
-are rejected — TLS is mandatory over the network.
-
-### Regenerating the certs
-
-```sh
-./generate-certs.sh     # rewrites tls/{ca.crt,ca.key,server.crt,server.key}
-docker compose build    # certs are COPYed into both images
-docker compose up -d    # in-place rollout is fine; volumes are preserved
-```
-
-The CA is good for 10 years, the leaf cert for 1 year. Both files are
-mode 0644 on disk because both Dockerfiles reset ownership/mode at
-build time (etcd image: 0644 root; patroni image: 0644 for `*.crt`,
-0600 for `*.key` owned by `postgres`, because PostgreSQL refuses to
-start if the key has any group/other access bits).
-
-**Heads-up:** the CA private key (`tls/ca.key`) is committed to git for
-the convenience of `git clone && docker compose up`. Treat the repo as
-private and the certs as not-secret.
-
-## Bring it up
+## Bring it up — plain mode (default)
 
 ```sh
 docker compose build
@@ -68,7 +42,7 @@ docker compose ps
 The first patroni node to start will initialize the PostgreSQL cluster and become
 the leader; the second will join as a replica. This takes ~10–20 seconds.
 
-## Inspecting
+### Inspecting (plain)
 
 Watch a single container's logs:
 
@@ -76,16 +50,11 @@ Watch a single container's logs:
 docker compose logs -f patroni1
 ```
 
-Inspect the etcd cluster. The CA flag and `--cert/--key` are needed because
-the etcdctl client now speaks TLS:
+Inspect the etcd cluster:
 
 ```sh
-docker exec -it etcd1 etcdctl \
-  --endpoints=https://127.0.0.1:2379 \
-  --cacert=/etc/etcd/tls/ca.crt \
-  --cert=/etc/etcd/tls/server.crt \
-  --key=/etc/etcd/tls/server.key \
-  member list -w table
+docker exec -it etcd1 etcdctl member list -w table
+docker exec -it etcd1 etcdctl endpoint status -w table
 ```
 
 Inspect the Patroni cluster:
@@ -95,8 +64,7 @@ docker exec -it patroni1 patronictl -c /etc/patroni/patroni.yml list
 ```
 
 Connect to PostgreSQL. Use the unix socket as the `postgres` OS user so peer
-authentication works without a password (TLS is only meaningful over TCP, and
-the unix-socket connection doesn't use it):
+authentication works without a password:
 
 ```sh
 docker exec -it -u postgres patroni1 psql
@@ -109,7 +77,74 @@ In psql, check which node you're on:
 SELECT pg_is_in_recovery();   -- false on leader, true on replica
 ```
 
-To exercise TLS from a client (over TCP, against the leader):
+From the leader, look at the replication slots:
+
+```sql
+SELECT application_name, client_addr, state, sync_state, write_lsn
+  FROM pg_stat_replication;
+```
+
+## Bring it up — TLS mode
+
+Same image, separate compose file. The TLS file bind-mounts `./tls/` onto
+`/mnt/tls-host:ro`; the entrypoint scripts see it and stage the certs into
+`/etc/etcd/tls/` and `/etc/patroni/tls/` with the perms each service needs
+(key files become mode 0600 owned by `postgres` because that's what
+PostgreSQL demands). It also bind-mounts `./patroni.tls.yml` over the
+in-image plain patroni config.
+
+```sh
+./generate-certs.sh                              # only if tls/ doesn't exist yet
+docker compose build                             # builds the shared images
+docker compose -f docker-compose.tls.yml up -d
+docker compose -f docker-compose.tls.yml ps
+```
+
+When you're done with TLS mode and want to go back to plain:
+
+```sh
+docker compose -f docker-compose.tls.yml down -v
+docker compose up -d
+```
+
+The two compose files use the same container names and named volumes, so
+you can't run both at once — `down` one before `up` of the other.
+
+### TLS layout
+
+One self-signed CA + one shared cert, used both as a server cert (etcd peer +
+client, Patroni REST, PostgreSQL) and as a client cert (Patroni → etcd).
+`extendedKeyUsage=serverAuth,clientAuth`. SANs: `etcd1`, `etcd2`, `etcd3`,
+`localhost`, `127.0.0.1`.
+
+| Surface | TLS mode |
+|---|---|
+| etcd peer (2380) | https with `--peer-client-cert-auth=true` |
+| etcd client (2379) | https with `--client-cert-auth=true` |
+| Patroni REST (8008) | https |
+| PostgreSQL (5432) | `ssl=on`; pg_hba has only `hostssl` rules, so plain TCP is rejected |
+
+### Inspecting (TLS)
+
+etcdctl now needs the CA + client cert:
+
+```sh
+docker exec -it etcd1 etcdctl \
+  --endpoints=https://127.0.0.1:2379 \
+  --cacert=/etc/etcd/tls/ca.crt \
+  --cert=/etc/etcd/tls/server.crt \
+  --key=/etc/etcd/tls/server.key \
+  member list -w table
+```
+
+Patroni REST now serves HTTPS on the same port:
+
+```sh
+docker exec -it patroni1 curl --cacert /etc/patroni/tls/ca.crt \
+  https://localhost:8008/cluster | jq
+```
+
+psql over TLS (TCP only — the unix socket doesn't use it):
 
 ```sh
 docker exec -it -u postgres patroni1 bash -c '
@@ -119,27 +154,28 @@ docker exec -it -u postgres patroni1 bash -c '
   -c "SELECT pid, ssl, version, cipher FROM pg_stat_ssl WHERE pid = pg_backend_pid();"'
 ```
 
-That should report `ssl=t`, `version=TLSv1.3`. `sslmode=require` also works
-if you don't want to verify the hostname. Plain `psql "host=... sslmode=disable"`
+Should report `ssl=t version=TLSv1.3`. Plain `psql "host=... sslmode=disable"`
 is rejected by the `hostssl` rule.
 
-Patroni REST API now serves HTTPS on the same port (8008). Use `--cacert`:
+### Regenerating the certs
 
 ```sh
-docker exec -it patroni1 curl --cacert /etc/patroni/tls/ca.crt \
-  https://localhost:8008/cluster | jq
+./generate-certs.sh    # rewrites tls/{ca.crt,ca.key,server.crt,server.key}
 ```
 
-From the leader, look at the replication slots:
+Compose bind-mounts `./tls/` directly, so no rebuild is needed after regenerating
+the certs — just restart the affected containers:
 
-```sql
-SELECT application_name, client_addr, state, sync_state, write_lsn
-  FROM pg_stat_replication;
+```sh
+docker compose -f docker-compose.tls.yml restart
 ```
+
+CA is good for 10 years, leaf cert for 1 year.
 
 ## Wipe and restart
 
 ```sh
-docker compose down -v   # -v also removes the named volumes
+docker compose down -v                # plain
+docker compose -f docker-compose.tls.yml down -v   # tls
 docker compose up -d
 ```
