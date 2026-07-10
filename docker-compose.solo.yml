@@ -2,12 +2,14 @@
 # Patroni-managed PostgreSQL instance. Useful for quick local
 # experimentation when you don't need a multi-node cluster.
 #
+# This is now the image's default behavior -- you can also do:
+#   docker run -d --name patroni -p 5432:5432 -p 8008:8008 -p 2379:2379 \
+#     -v training_pg:/var/lib/postgresql/18 \
+#     -v training_etcd:/var/lib/etcd \
+#     training:latest
+#
 # Bring it up with:
 #   docker compose -f docker-compose.solo.yml up -d
-#
-# Ports 5432 (postgres), 8008 (Patroni REST) and 2379 (etcd client) are
-# exposed on the host so you can connect with normal psql / etcdctl /
-# curl commands from your shell.
 
 x-image: &image
   build:
@@ -18,7 +20,6 @@ x-image: &image
 services:
   patroni:
     <<: *image
-    entrypoint: ["/usr/local/bin/docker-entrypoint-all.sh"]
     container_name: patroni
     hostname: patroni
     ports:
@@ -26,28 +27,8 @@ services:
       - "8008:8008"
       - "2379:2379"
     volumes:
-      - ./patroni.solo.yml:/etc/patroni/patroni.yml:ro
       - solo_pg_data:/var/lib/postgresql/18
       - solo_etcd_data:/var/lib/etcd
-    environment:
-      # Single-member etcd, just itself.
-      ETCD_NAME: etcd1
-      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
-      ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
-      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
-      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://127.0.0.1:2380
-      ETCD_INITIAL_CLUSTER: etcd1=http://127.0.0.1:2380
-      ETCD_INITIAL_CLUSTER_TOKEN: etcd-cluster-demo
-      ETCD_INITIAL_CLUSTER_STATE: new
-      # Single-node Patroni.
-      PATRONI_NAME: patroni1
-      PATRONI_RESTAPI_CONNECT_ADDRESS: 127.0.0.1:8008
-      PATRONI_POSTGRESQL_CONNECT_ADDRESS: 127.0.0.1:5432
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8008/liveness || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
 
 volumes:
   solo_pg_data:
