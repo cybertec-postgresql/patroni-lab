@@ -20,12 +20,15 @@ RUN apt-get update -y \
 COPY patroni.yml /etc/patroni/patroni.yml
 
 # Both supervisord configs live in the image. Each entrypoint installs
-# the one it needs into /etc/supervisor/conf.d/.
+# the one it needs into /etc/supervisor/conf.d/. supervisord-all.conf is
+# used by the solo compose file to run both etcd and patroni together.
 COPY supervisord-etcd.conf    /etc/training/supervisord-etcd.conf
 COPY supervisord-patroni.conf /etc/training/supervisord-patroni.conf
+COPY supervisord-all.conf     /etc/training/supervisord-all.conf
 
 COPY docker-entrypoint-etcd.sh    /usr/local/bin/
 COPY docker-entrypoint-patroni.sh /usr/local/bin/
+COPY docker-entrypoint-all.sh     /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint-*.sh \
  && mkdir -p /var/lib/postgresql/18 /var/lib/postgresql/.config/patroni /root/.config/patroni \
  && chown postgres:postgres /var/lib/postgresql/18 \
