@@ -28,7 +28,7 @@ openssl req -x509 -new -nodes -key "$OUT/ca.key" -sha256 -days 3650 \
 # --- Shared server+client cert -----------------------------------------
 openssl genrsa -out "$OUT/server.key" 2048 2>/dev/null
 openssl req -new -key "$OUT/server.key" \
-  -subj "/CN=etcd" \
+  -subj "/CN=patroni-lab" \
   -out "$OUT/server.csr"
 
 cat > "$OUT/server.ext" <<'EOF'
