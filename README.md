@@ -186,7 +186,7 @@ One self-signed CA + one shared cert, used both as a server cert (etcd peer +
 client, Patroni REST, PostgreSQL, pgbackrest repo server) and as a client
 cert (Patroni → etcd, pgbackrest client → pgbackrest repo server).
 `extendedKeyUsage=serverAuth,clientAuth`. SANs: `etcd1`, `etcd2`, `etcd3`,
-`pgbackrest`, `localhost`, `127.0.0.1`.
+`pgbackrest`, `patroni1`, `patroni2`, `localhost`, `127.0.0.1`.
 
 | Surface | TLS mode |
 |---|---|
