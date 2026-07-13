@@ -57,6 +57,10 @@ curl -s http://127.0.0.1:8008/cluster | jq
 docker exec patroni-lab etcdctl endpoint health
 ```
 
+These assume `psql` and `jq` are installed on the host. If they aren't,
+use `docker exec -u postgres patroni-lab psql ...` and `docker exec
+patroni-lab curl ...` instead (psql and curl ship inside the image).
+
 Sandbox credentials (see `patroni/solo.yml`): `postgres` / `postgres` for the
 superuser and replication, `postgres` / `postgres` for pg_hba `peer` over
 `local`.
@@ -101,15 +105,17 @@ docker compose up -d
 docker compose ps
 ```
 
-~10–20s after the etcd healthcheck passes, `patroni1` initializes the
-PostgreSQL cluster and becomes the leader; `patroni2` joins as a streaming
-replica.
+~10–20s after the etcd healthcheck passes, one of the patroni nodes
+wins the DCS lock and initializes the cluster as leader; the other
+joins as a streaming replica. Whichever wins is timing-dependent
+(usually patroni1 because it tends to start a hair sooner, but don't
+rely on it — check `patronictl list`).
 
 ```sh
 docker exec etcd1 etcdctl member list -w table
 docker exec patroni1 patronictl -c /etc/patroni/patroni.yml list
-docker exec -it -u postgres patroni1 psql    # the leader
-docker exec -it -u postgres patroni2 psql    # the replica
+docker exec -u postgres <leader>   psql    # whichever node is leader
+docker exec -u postgres <replica>  psql    # whichever node is replica
 ```
 
 Wipe:
@@ -153,7 +159,7 @@ docker exec -it etcd1 etcdctl \
   --key=/etc/etcd/tls/server.key \
   member list -w table
 
-docker exec -it patroni1 curl --cacert /etc/patroni/tls/ca.crt \
+docker exec patroni1 curl --cacert /etc/patroni/tls/ca.crt \
   https://localhost:8008/cluster | jq
 
 docker exec -it -u postgres patroni1 bash -c '
