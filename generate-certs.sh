@@ -7,11 +7,11 @@
 #
 # The cert has extendedKeyUsage=serverAuth,clientAuth so the same file
 # works in both roles. SANs cover every hostname clients reach over TLS:
-#   DNS:etcd1, DNS:etcd2, DNS:etcd3, DNS:localhost, IP:127.0.0.1
+#   DNS:etcd1, DNS:etcd2, DNS:etcd3, DNS:pgbackrest, DNS:localhost, IP:127.0.0.1
 #
-# Re-run this any time you want fresh certs. After regenerating you must
-# rebuild the images (`docker compose build`) because the files are
-# COPYed into the image at build time.
+# Re-run this any time you want fresh certs. The files are bind-mounted
+# into the TLS containers at runtime, so just `docker compose -f
+# docker-compose.tls.yml restart` to pick up new ones — no rebuild.
 set -euo pipefail
 
 cd "$(dirname "$0")"
