@@ -43,9 +43,9 @@ openssl x509 -req -in "$OUT/server.csr" \
 
 rm -f "$OUT/server.csr" "$OUT/server.ext" "$OUT/ca.srl"
 
-# World-readable so docker COPY into the images works without
-# permission games; the Dockerfiles reset perms as needed for each
-# service's runtime user.
+# World-readable so the bind-mount into the TLS compose containers
+# works regardless of host umask; the entrypoint scripts then reset
+# perms as needed for each service's runtime user.
 chmod 0644 "$OUT"/*
 
 ls -l "$OUT"

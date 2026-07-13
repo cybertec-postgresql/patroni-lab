@@ -2,8 +2,8 @@ scope: demo
 namespace: /service/
 
 # Solo / single-node defaults so 'docker run' works without env vars.
-# The multi-node compose files bind-mount patroni.multi.yml (or
-# patroni.tls.yml) over this file when they need the per-node config.
+# The multi-node compose files bind-mount multi.yml (or tls.yml) over
+# this file when they need the per-node config.
 name: patroni1
 
 restapi:
