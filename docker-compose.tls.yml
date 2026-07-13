@@ -6,6 +6,10 @@
 #     REST API certs, hostssl pg_hba)
 #   - flips every URL and listener to https://, adds the etcd TLS env
 #     vars, and uses TLS-aware healthchecks
+#   - adds a pgbackrest repo server container that all patroni nodes
+#     can talk to with the `pgbackrest` command. Usage is optional --
+#     the cluster runs fine without it; just a backup target when you
+#     want one
 #
 # Bring it up with:
 #   docker compose -f docker-compose.tls.yml up -d
@@ -57,6 +61,20 @@ x-patroni-common: &patroni-common
       condition: service_healthy
     etcd3:
       condition: service_healthy
+  networks:
+    - cluster
+
+x-pgbackrest-common: &pgbackrest-common
+  <<: *image
+  entrypoint: ["/usr/local/bin/docker-entrypoint-pgbackrest.sh"]
+  healthcheck:
+    # The server process is supervised by supervisord; ask the local
+    # supervisor whether it is still RUNNING. No stanza or repo state
+    # is required for this check (unlike `pgbackrest check`).
+    test: ["CMD-SHELL", "supervisorctl status pgbackrest | grep -q RUNNING || exit 1"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
   networks:
     - cluster
 
@@ -126,12 +144,28 @@ services:
       PATRONI_RESTAPI_CONNECT_ADDRESS: patroni2:8008
       PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni2:5432
 
+  # pgbackrest repo server. Patroni containers have a baked-in client
+  # config that points here; run `docker exec -u postgres patroni1
+  # pgbackrest ...` to take backups. This service has no hard
+  # dependencies on etcd/patroni, so the cluster starts even if it is
+  # unhealthy, and conversely the cluster starts even if pgbackrest is
+  # down (usage is optional).
+  pgbackrest:
+    <<: *pgbackrest-common
+    container_name: pgbackrest
+    hostname: pgbackrest
+    volumes:
+      - ./tls:/mnt/tls-host:ro
+      - ./pgbackrest/repo.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - pgbackrest_repo:/var/lib/pgbackrest
+
 volumes:
   etcd1_data:
   etcd2_data:
   etcd3_data:
   patroni1_data:
   patroni2_data:
+  pgbackrest_repo:
 
 networks:
   cluster:

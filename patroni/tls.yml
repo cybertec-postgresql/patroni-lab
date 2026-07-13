@@ -31,6 +31,11 @@ bootstrap:
         work_mem: 8MB
         password_encryption: scram-sha-256
         logging_collector: off
+        # pgbackrest needs archive_mode=on + archive_command to ship
+        # WAL segments to the repo container. archive_mode requires a
+        # restart, which patroni handles on first boot with this config.
+        archive_mode: on
+        archive_command: 'pgbackrest --stanza=patroni archive-push %p'
       pg_hba:
       - local all all peer
       - hostssl all all 127.0.0.1/32 scram-sha-256

@@ -31,7 +31,7 @@ openssl req -new -key "$OUT/server.key" \
   -out "$OUT/server.csr"
 
 cat > "$OUT/server.ext" <<'EOF'
-subjectAltName = DNS:etcd1,DNS:etcd2,DNS:etcd3,DNS:localhost,IP:127.0.0.1
+subjectAltName = DNS:etcd1,DNS:etcd2,DNS:etcd3,DNS:pgbackrest,DNS:localhost,IP:127.0.0.1
 extendedKeyUsage = serverAuth,clientAuth
 EOF
 

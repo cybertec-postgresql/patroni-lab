@@ -16,6 +16,9 @@ Do not run this configuration in production.
 
 All four use the same `patroni-lab:latest` image. The compose files only differ
 in which `patroni/<variant>.yml` they bind-mount and which ports / env vars they set.
+The image also ships `pgbackrest` and a baked-in client config; the
+multi-node TLS variant adds a `pgbackrest` repo server container
+(`pgbackrest` usage is optional, see [Working with pgbackrest](#working-with-pgbackrest)).
 
 You need **Docker** with the compose plugin. To run multi-node or the TLS
 variant you also need at least 2 GB of free RAM.
@@ -121,11 +124,14 @@ HTTPS, Patroni REST HTTPS, PostgreSQL with `ssl=on` and only `hostssl` rules
 in `pg_hba.conf` (so plain TCP is rejected).
 
 The TLS compose file bind-mounts `./tls/` onto `/mnt/tls-host:ro`; the
-entrypoint scripts stage the certs into `/etc/etcd/tls/` and
-`/etc/patroni/tls/` with the perms each service needs (etcd: mode 0644
-owned by root; Patroni: keys mode 0600 owned by `postgres` because that's
-what PostgreSQL demands). It also bind-mounts `./patroni/tls.yml` over the
-in-image solo patroni config.
+entrypoint scripts stage the certs into `/etc/etcd/tls/`,
+`/etc/patroni/tls/`, and `/etc/pgbackrest/tls/` with the perms each
+service needs (etcd + pgbackrest: mode 0644 owned by root or postgres;
+Patroni: keys mode 0600 owned by `postgres` because that's what
+PostgreSQL demands). It also bind-mounts `./patroni/tls.yml` over the
+in-image solo patroni config, and `./pgbackrest/repo.conf` over the
+in-image pgbackrest client config for the `pgbackrest` repo server
+container.
 
 ```sh
 ./generate-certs.sh                          # only if tls/ doesn't exist yet
@@ -173,9 +179,10 @@ CA is good for 10 years, leaf cert for 1 year.
 ### TLS layout
 
 One self-signed CA + one shared cert, used both as a server cert (etcd peer +
-client, Patroni REST, PostgreSQL) and as a client cert (Patroni → etcd).
+client, Patroni REST, PostgreSQL, pgbackrest repo server) and as a client
+cert (Patroni → etcd, pgbackrest client → pgbackrest repo server).
 `extendedKeyUsage=serverAuth,clientAuth`. SANs: `etcd1`, `etcd2`, `etcd3`,
-`localhost`, `127.0.0.1`.
+`pgbackrest`, `localhost`, `127.0.0.1`.
 
 | Surface | TLS mode |
 |---|---|
@@ -183,6 +190,53 @@ client, Patroni REST, PostgreSQL) and as a client cert (Patroni → etcd).
 | etcd client (2379) | https with `--client-cert-auth=true` |
 | Patroni REST (8008) | https |
 | PostgreSQL (5432) | `ssl=on`; pg_hba has only `hostssl` rules, so plain TCP is rejected |
+| pgbackrest (8432) | https with mutual TLS; only the repo container runs a pgbackrest server, the client uses the shared `server.crt` |
+
+---
+
+## Working with pgbackrest
+
+The TLS compose file runs a `pgbackrest` repo server container. Patroni
+containers just run the `pgbackrest` client, which talks to the repo
+server over mTLS (`repo1-host-type=tls`) and reads the local PG via
+`pg1-path` + `pg1-socket-path` (peer auth as the postgres user). The
+repo server is a pure file server — it has no `[patroni]` stanza, just
+the `[global]` repo path and the `[global:server]` TLS listener.
+
+You can run pgbackrest commands from any patroni node:
+
+```sh
+docker exec -u postgres patroni1 pgbackrest --stanza=patroni check
+docker exec -u postgres patroni1 pgbackrest --stanza=patroni stanza-create
+docker exec -u postgres patroni1 pgbackrest --stanza=patroni backup
+docker exec -u postgres patroni1 pgbackrest info
+```
+
+Always run pgbackrest as `postgres` (the data dir is owned by postgres
+and the `[patroni]` stanza uses `pg1-socket-path` for peer auth).
+`check` also confirms WAL archiving is wired up — `archive_mode=on`
+and `archive_command='pgbackrest --stanza=patroni archive-push %p'`
+are set in `patroni/tls.yml`, so each completed WAL segment gets
+pushed to the repo container as soon as it's produced.
+
+Note: `pgbackrest backup` can only run against the primary, and since
+the `[patroni]` stanza uses `pg1-path` (local), you must run the
+backup from whichever patroni container is currently primary. Fail over
+with `patronictl failover` first, or accept that backups fail while
+patroni2 is primary.
+
+`stanza-create` is a one-time bootstrap per cluster (it catalogs the
+current WAL location). After that, `backup` just works and you can
+restore into a fresh `patroni` cluster by pointing a new container at
+the same repo.
+
+Wipe pgbackrest state separately from the cluster — its data lives in
+the `pgbackrest_repo` named volume:
+
+```sh
+docker compose -f docker-compose.tls.yml down    # keeps pgbackrest_repo
+docker compose -f docker-compose.tls.yml down -v # also wipes backups
+```
 
 ---
 
@@ -215,23 +269,37 @@ or `patroni1` (variants 3 and 4).
 ## File layout
 
 - `Dockerfile` — single Debian image containing etcd, PostgreSQL 18, Patroni,
-  and supervisor. The baked-in `patroni/solo.yml` is the solo config; the
-  default entrypoint (`entrypoint/all.sh`) runs both etcd and Patroni together.
+  pgbackrest, and supervisor. The baked-in `patroni/solo.yml` is the solo
+  config; the default entrypoint (`entrypoint/all.sh`) runs both etcd and
+  Patroni together.
 - `entrypoint/etcd.sh` — entrypoint for the etcd-only containers in the
   multi-node setups. Stages TLS if mounted, installs `supervisord/etcd.conf`,
   execs supervisord.
-- `entrypoint/patroni.sh` — same idea for the Patroni containers.
+- `entrypoint/patroni.sh` — same idea for the Patroni containers. Also stages
+  TLS into `/etc/pgbackrest/tls/` so pgbackrest commands can be run from
+  the patroni container.
 - `entrypoint/all.sh` — default entrypoint. Runs etcd + Patroni under one
   supervisord.
+- `entrypoint/pgbackrest.sh` — entrypoint for the pgbackrest repo server
+  container (TLS compose only). Stages TLS and execs supervisord.
 - `patroni/solo.yml` — solo Patroni config (1 etcd endpoint at `127.0.0.1:2379`,
   `name: patroni1`, `connect_address` hardcoded). Baked into the image.
 - `patroni/multi.yml` — multi-node plain Patroni config. Bind-mounted by
   `docker-compose.yml`.
 - `patroni/tls.yml` — multi-node TLS Patroni config. Bind-mounted by
   `docker-compose.tls.yml`.
-- `supervisord/etcd.conf`, `supervisord/patroni.conf`, `supervisord/all.conf`
-  — picked by the respective entrypoints.
+- `pgbackrest/client.conf` — pgbackrest config baked into the image.
+  Patroni containers use this to talk to the pgbackrest repo server
+  named `pgbackrest` over mTLS, with `pg1-path` + `pg1-socket-path` for
+  local peer-auth access to PostgreSQL.
+- `pgbackrest/repo.conf` — pgbackrest config for the repo server
+  container. Bind-mounted over the client config by the TLS compose.
+  Pure file server: `[global]` for the repo path, `[global:server]` for
+  the TLS listener, no `[patroni]` stanza.
+- `supervisord/etcd.conf`, `supervisord/patroni.conf`, `supervisord/all.conf`,
+  `supervisord/pgbackrest.conf` — picked by the respective entrypoints.
 - `docker-compose.yml` — multi-node plain.
-- `docker-compose.tls.yml` — multi-node TLS.
+- `docker-compose.tls.yml` — multi-node TLS (includes the pgbackrest
+  repo server).
 - `docker-compose.solo.yml` — single-container plain (equivalent to variant 1).
 - `tls/`, `generate-certs.sh` — generated CA and shared cert (used by TLS).

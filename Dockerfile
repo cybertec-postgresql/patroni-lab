@@ -13,7 +13,7 @@ RUN apt-get update -y \
       postgresql-common ca-certificates gnupg \
  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
  && apt-get install -y --no-install-recommends \
-      postgresql-18 patroni python3-etcd \
+      postgresql-18 patroni pgbackrest python3-etcd \
       supervisor curl jq nano sudo \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt /var/cache/debconf
 
@@ -22,20 +22,29 @@ RUN apt-get update -y \
 # patroni/tls.yml over this file when they need the per-node config.
 COPY patroni/solo.yml /etc/patroni/patroni.yml
 
-# All three supervisord configs live in the image. Each entrypoint installs
+# Default pgbackrest config in the image is the *client* config (points
+# at a pgbackrest repo server named "pgbackrest"). The TLS compose file
+# bind-mounts pgbackrest/repo.conf over this when running the repo
+# server container; everywhere else, `pgbackrest` commands just talk to
+# that server.
+COPY pgbackrest/client.conf /etc/pgbackrest/pgbackrest.conf
+
+# All four supervisord configs live in the image. Each entrypoint installs
 # the one it needs into /etc/supervisor/conf.d/. supervisord-all.conf is
 # the default and runs both etcd and patroni together (used by 'docker run'
 # and by docker-compose.solo.yml).
-COPY supervisord/etcd.conf    /etc/training/supervisord-etcd.conf
-COPY supervisord/patroni.conf /etc/training/supervisord-patroni.conf
-COPY supervisord/all.conf     /etc/training/supervisord-all.conf
+COPY supervisord/etcd.conf      /etc/training/supervisord-etcd.conf
+COPY supervisord/patroni.conf   /etc/training/supervisord-patroni.conf
+COPY supervisord/all.conf       /etc/training/supervisord-all.conf
+COPY supervisord/pgbackrest.conf /etc/training/supervisord-pgbackrest.conf
 
-COPY entrypoint/etcd.sh    /usr/local/bin/docker-entrypoint-etcd.sh
-COPY entrypoint/patroni.sh /usr/local/bin/docker-entrypoint-patroni.sh
-COPY entrypoint/all.sh     /usr/local/bin/docker-entrypoint-all.sh
+COPY entrypoint/etcd.sh      /usr/local/bin/docker-entrypoint-etcd.sh
+COPY entrypoint/patroni.sh   /usr/local/bin/docker-entrypoint-patroni.sh
+COPY entrypoint/all.sh       /usr/local/bin/docker-entrypoint-all.sh
+COPY entrypoint/pgbackrest.sh /usr/local/bin/docker-entrypoint-pgbackrest.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint-*.sh \
- && mkdir -p /var/lib/postgresql/18 /var/lib/postgresql/.config/patroni /root/.config/patroni \
- && chown postgres:postgres /var/lib/postgresql/18 \
+ && mkdir -p /var/lib/postgresql/18 /var/lib/postgresql/.config/patroni /root/.config/patroni /var/lib/pgbackrest \
+ && chown postgres:postgres /var/lib/postgresql/18 /var/lib/pgbackrest \
  && ln -s /etc/patroni/patroni.yml /var/lib/postgresql/.config/patroni/patronictl.yaml \
  && ln -s /etc/patroni/patroni.yml /root/.config/patroni/patronictl.yaml
 
@@ -51,7 +60,7 @@ ENV ETCD_NAME=etcd1 \
     ETCD_INITIAL_CLUSTER_TOKEN=etcd-cluster-demo \
     ETCD_INITIAL_CLUSTER_STATE=new
 
-EXPOSE 2379 5432 8008
+EXPOSE 2379 5432 8008 8432
 
 # Default entrypoint runs etcd AND patroni together. Compose files override
 # this per service to docker-entrypoint-{etcd,patroni}.sh.
