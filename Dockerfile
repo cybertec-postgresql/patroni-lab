@@ -32,7 +32,7 @@ COPY pgbackrest/client.conf /etc/pgbackrest/pgbackrest.conf
 # All four supervisord configs live in the image. Each entrypoint installs
 # the one it needs into /etc/supervisor/conf.d/. supervisord-all.conf is
 # the default and runs both etcd and patroni together (used by 'docker run'
-# and by docker-compose.solo.yml).
+# in variant 1).
 COPY supervisord/etcd.conf      /etc/training/supervisord-etcd.conf
 COPY supervisord/patroni.conf   /etc/training/supervisord-patroni.conf
 COPY supervisord/all.conf       /etc/training/supervisord-all.conf

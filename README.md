@@ -1,8 +1,8 @@
 # Patroni + etcd tutorial cluster
 
-A small sandbox for learning etcd and Patroni. One image, four ways to run
-it: a one-container cluster with bare `docker run`, or one of three docker
-compose files for single-node, multi-node plain, or multi-node TLS.
+A small sandbox for learning etcd and Patroni. One image, three ways to run
+it: a one-container cluster with bare `docker run`, or one of two docker
+compose files for multi-node plain or multi-node TLS.
 
 **Sandbox only.** Weak passwords, no etcd users, no Patroni REST auth.
 Do not run this configuration in production.
@@ -11,10 +11,10 @@ Do not run this configuration in production.
 
 | | Single node | Multi-node |
 |---|---|---|
-| **Plain** | [`docker run`](#variant-1-single-node-with-docker-run) **or** [`docker compose -f docker-compose.solo.yml`](#variant-2-single-node-with-docker-compose) | [`docker compose`](#variant-3-multi-node-plain-with-docker-compose) |
-| **TLS**   | _not provided_ | [`docker compose -f docker-compose.tls.yml`](#variant-4-multi-node-tls-with-docker-compose) |
+| **Plain** | [`docker run`](#variant-1-single-node-with-docker-run) | [`docker compose`](#variant-2-multi-node-plain-with-docker-compose) |
+| **TLS**   | _not provided_ | [`docker compose -f docker-compose.tls.yml`](#variant-3-multi-node-tls-with-docker-compose) |
 
-All four use the same `patroni-lab:latest` image. The compose files differ
+All three use the same `patroni-lab:latest` image. The compose files differ
 in which `patroni/<variant>.yml` they bind-mount and which ports / env vars
 they set; the TLS compose additionally bind-mounts `./tls/` (for certs) and
 `./pgbackrest/repo.conf` (over the in-image client config) on the pgbackrest
@@ -24,7 +24,9 @@ container that the client connects to (usage is optional, see
 [Working with pgbackrest](#working-with-pgbackrest)).
 
 You need **Docker** with the compose plugin. To run multi-node or the TLS
-variant you also need at least 2 GB of free RAM.
+variant you also need at least 2 GB of free RAM. Nothing else: all
+client tools (`psql`, `curl`, `etcdctl`, `pgbackrest`, `patronictl`) ship
+inside the image and are reached via `docker exec`.
 
 Build the image once (used by every variant):
 
@@ -37,29 +39,24 @@ docker build -t patroni-lab:latest .
 ## Variant 1: single-node with `docker run`
 
 The simplest possible setup: one container running one etcd member and one
-Patroni-managed PostgreSQL. No env vars, no bind-mounted config — the
-baked-in `/etc/patroni/patroni.yml` (solo config) and the `ENV` defaults in
-the Dockerfile do all the work.
+Patroni-managed PostgreSQL. No env vars, no bind mounts, no port forwards —
+the baked-in `/etc/patroni/patroni.yml` (solo config) and the `ENV` defaults
+in the Dockerfile do all the work. Everything else (`psql`, `etcdctl`,
+`patronictl`, `curl`) ships inside the image, so nothing beyond Docker is
+needed on the host.
 
 ```sh
-docker run -d --name patroni-lab \
-  -p 5432:5432 -p 8008:8008 -p 2379:2379 \
-  -v patroni-lab_pg:/var/lib/postgresql/18 \
-  -v patroni-lab_etcd:/var/lib/etcd \
-  patroni-lab:latest
+docker run -d --name patroni-lab patroni-lab:latest
 ```
 
 Wait ~15s for PostgreSQL to initialize, then:
 
 ```sh
-PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c "SELECT pg_is_in_recovery();"
-curl -s http://127.0.0.1:8008/cluster | jq
+docker exec patroni-lab patronictl -c /etc/patroni/patroni.yml list
+docker exec -u postgres patroni-lab psql -c "SELECT pg_is_in_recovery();"
 docker exec patroni-lab etcdctl endpoint health
+docker logs patroni-lab         # supervisord + patroni + pg logs, all in one stream
 ```
-
-These assume `psql` and `jq` are installed on the host. If they aren't,
-use `docker exec -u postgres patroni-lab psql ...` and `docker exec
-patroni-lab curl ...` instead (psql and curl ship inside the image).
 
 Sandbox credentials (see `patroni/solo.yml`): `postgres` / `postgres` for the
 superuser and replication, `postgres` / `postgres` for pg_hba `peer` over
@@ -69,31 +66,13 @@ Tear down:
 
 ```sh
 docker stop patroni-lab && docker rm patroni-lab
-docker volume rm patroni-lab_pg patroni-lab_etcd
 ```
+
+(No volumes were created, so nothing extra to clean up.)
 
 ---
 
-## Variant 2: single-node with `docker compose`
-
-Same thing as variant 1, but driven by compose so you can use `docker
-compose logs -f`, `docker compose down`, etc.
-
-```sh
-docker compose -f docker-compose.solo.yml up -d
-docker compose -f docker-compose.solo.yml ps
-docker compose -f docker-compose.solo.yml logs -f
-```
-
-Wipe:
-
-```sh
-docker compose -f docker-compose.solo.yml down -v
-```
-
----
-
-## Variant 3: multi-node plain with `docker compose`
+## Variant 2: multi-node plain with `docker compose`
 
 Three etcd members (`etcd1`, `etcd2`, `etcd3`) and two Patroni nodes
 (`patroni1`, `patroni2`) on a private bridge network. `patroni/multi.yml`
@@ -126,9 +105,9 @@ docker compose down -v
 
 ---
 
-## Variant 4: multi-node TLS with `docker compose`
+## Variant 3: multi-node TLS with `docker compose`
 
-Same shape as variant 3, but every connection is encrypted: etcd peer + client
+Same shape as variant 2, but every connection is encrypted: etcd peer + client
 HTTPS, Patroni REST HTTPS, PostgreSQL with `ssl=on` and only `hostssl` rules
 in `pg_hba.conf` (so plain TCP is rejected).
 
@@ -273,8 +252,7 @@ docker exec patroni2 patronictl -c /etc/patroni/patroni.yml list     # patroni2 
 docker exec patroni1 patronictl -c /etc/patroni/patroni.yml resume
 ```
 
-Replace `<container>` with `patroni-lab` (variant 1) or `patroni` (variant 2)
-or `patroni1` (variants 3 and 4).
+Replace `<container>` with `patroni-lab` (variant 1) or `patroni1` (variants 2 and 3).
 
 ---
 
@@ -313,5 +291,4 @@ or `patroni1` (variants 3 and 4).
 - `docker-compose.yml` — multi-node plain.
 - `docker-compose.tls.yml` — multi-node TLS (includes the pgbackrest
   repo server).
-- `docker-compose.solo.yml` — single-container plain (equivalent to variant 1).
 - `tls/`, `generate-certs.sh` — generated CA and shared cert (used by TLS).
