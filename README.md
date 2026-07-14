@@ -176,6 +176,11 @@ docker exec -u postgres patroni1 pgbackrest --stanza=patroni backup
 docker exec -u postgres patroni1 pgbackrest info
 ```
 
+(The switchover is a no-op when patroni1 is already the leader — it
+prints `Error: Member patroni1 is already the leader of cluster demo`
+and exits non-zero, which is fine. The command is idempotent: it just
+ensures patroni1 is primary regardless of who won the race.)
+
 Always run pgbackrest as `postgres` (the data dir is owned by postgres,
 so peer auth over the unix socket works without a password).
 `check` also confirms WAL archiving is wired up — `archive_mode=on`
