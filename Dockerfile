@@ -46,7 +46,12 @@ RUN chmod +x /usr/local/bin/docker-entrypoint-*.sh \
  && mkdir -p /var/lib/postgresql/18 /var/lib/postgresql/.config/patroni /root/.config/patroni /var/lib/pgbackrest \
  && chown postgres:postgres /var/lib/postgresql/18 /var/lib/pgbackrest \
  && ln -s /etc/patroni/patroni.yml /var/lib/postgresql/.config/patroni/patronictl.yaml \
- && ln -s /etc/patroni/patroni.yml /root/.config/patroni/patronictl.yaml
+ && ln -s /etc/patroni/patroni.yml /root/.config/patroni/patronictl.yaml \
+# PG's logging_collector writes its log directly into log_directory
+# (i.e. /var/log/postgresql.log, not a subdir). The base image's /var/log
+# is 0755 root:root, so 'other' (postgres) can't write there. Open it up
+# to keep the predicted log path stable.
+ && chmod 0777 /var/log
 
 # Defaults for 'docker run' with no env vars: single-member etcd on
 # localhost, single-node Patroni. The multi-node compose files override

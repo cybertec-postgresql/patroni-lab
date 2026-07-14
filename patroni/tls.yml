@@ -30,7 +30,12 @@ bootstrap:
       parameters:
         work_mem: 8MB
         password_encryption: scram-sha-256
-        logging_collector: off
+        # Run PG's built-in log collector so the log always lives at
+        # /var/log/postgresql.log (regardless of where stdout/stderr go,
+        # which depends on whether supervisord is in the picture).
+        logging_collector: on
+        log_directory: /var/log
+        log_filename: postgresql.log
         # pgbackrest needs archive_mode=on + archive_command to ship
         # WAL segments to the repo container. archive_mode requires a
         # restart, which patroni handles on first boot with this config.
