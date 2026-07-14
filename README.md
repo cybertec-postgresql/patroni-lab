@@ -99,8 +99,8 @@ rely on it — check `patronictl list`).
 ```sh
 docker exec etcd1 etcdctl member list -w table
 docker exec patroni1 patronictl -c /etc/patroni/patroni.yml list
-docker exec -u postgres patroni1 psql -tAc "SELECT pg_is_in_recovery();"    # leader returns f
-docker exec -u postgres patroni2 psql -tAc "SELECT pg_is_in_recovery();"    # replica returns t
+docker exec -u postgres patroni1 psql -tAc "SELECT pg_is_in_recovery();"
+docker exec -u postgres patroni2 psql -tAc "SELECT pg_is_in_recovery();"
 ```
 
 Wipe:
