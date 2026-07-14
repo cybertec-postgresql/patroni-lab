@@ -64,10 +64,6 @@ docker exec patroni-lab tail /var/log/postgresql.log  # PG's own logging_collect
 (supervisord's own logfile is `/dev/null`); the actual etcd, patroni,
 and PostgreSQL logs are files in `/var/log/` inside the container.
 
-Sandbox credentials (see `patroni/solo.yml`): `postgres` / `postgres` for the
-superuser and replication, `postgres` / `postgres` for pg_hba `peer` over
-`local`.
-
 Tear down:
 
 ```sh
