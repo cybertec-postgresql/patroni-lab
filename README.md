@@ -163,11 +163,15 @@ the `[patroni]` stanza stays minimal. The repo server is a pure file
 server — it has no `[patroni]` stanza, just the `[global]` repo path
 and the `[global:server]` TLS listener.
 
-You can run pgbackrest commands from any patroni node:
+Patroni leader election is timing-dependent — patroni1 doesn't always
+win. Pin the primary to patroni1 first (pgbackrest's `[patroni]`
+stanza uses `pg1-path` locally, so each node can only back itself up,
+and the example commands below assume `patroni1` is primary):
 
 ```sh
-docker exec -u postgres patroni1 pgbackrest --stanza=patroni check
+docker exec patroni1 patronictl -c /etc/patroni/patroni.yml switchover --force --candidate=patroni1
 docker exec -u postgres patroni1 pgbackrest --stanza=patroni stanza-create
+docker exec -u postgres patroni1 pgbackrest --stanza=patroni check
 docker exec -u postgres patroni1 pgbackrest --stanza=patroni backup
 docker exec -u postgres patroni1 pgbackrest info
 ```
@@ -178,12 +182,6 @@ so peer auth over the unix socket works without a password).
 and `archive_command='pgbackrest --stanza=patroni archive-push %p'`
 are set in `patroni/tls.yml`, so each completed WAL segment gets
 pushed to the repo container as soon as it's produced.
-
-Note: `pgbackrest backup` can only run against the primary, and since
-the `[patroni]` stanza uses `pg1-path` (local), you must run the
-backup from whichever patroni container is currently primary. Fail over
-with `patronictl failover` first, or accept that backups fail while
-patroni2 is primary.
 
 `stanza-create` is a one-time bootstrap per cluster (it catalogs the
 current WAL location). After that, `backup` just works and you can
