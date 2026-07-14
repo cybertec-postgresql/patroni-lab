@@ -117,7 +117,6 @@ Same shape as variant 2, but every connection is encrypted: etcd peer + client
 HTTPS, Patroni REST HTTPS, PostgreSQL with `ssl=on` and only `hostssl` rules
 in `pg_hba.conf` (so plain TCP is rejected). As with variant 2, nothing is
 published on the host.
-in `pg_hba.conf` (so plain TCP is rejected).
 
 The TLS compose file bind-mounts `./tls/` onto `/mnt/tls-host:ro`; the
 entrypoint scripts stage the certs into `/etc/etcd/tls/`,
