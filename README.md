@@ -79,6 +79,10 @@ Three etcd members (`etcd1`, `etcd2`, `etcd3`) and two Patroni nodes
 is bind-mounted over the baked-in solo config so each Patroni node has the
 3-endpoint etcd hosts list.
 
+The bridge gives every service DNS-based reachability under its service
+name (`etcd1`, `patroni2`, etc.), so nothing is published on the host —
+the cluster is only reachable via `docker exec`.
+
 ```sh
 docker compose up -d
 docker compose ps
@@ -109,6 +113,8 @@ docker compose down -v
 
 Same shape as variant 2, but every connection is encrypted: etcd peer + client
 HTTPS, Patroni REST HTTPS, PostgreSQL with `ssl=on` and only `hostssl` rules
+in `pg_hba.conf` (so plain TCP is rejected). As with variant 2, nothing is
+published on the host.
 in `pg_hba.conf` (so plain TCP is rejected).
 
 The TLS compose file bind-mounts `./tls/` onto `/mnt/tls-host:ro`; the
