@@ -131,7 +131,7 @@ Sanity-check that everything is actually encrypted:
 ```sh
 docker exec etcd1 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/etcd/tls/ca.crt --cert=/etc/etcd/tls/server.crt --key=/etc/etcd/tls/server.key member list -w table
 docker exec patroni1 patronictl -c /etc/patroni/patroni.yml list
-docker exec -u postgres patroni1 psql "host=127.0.0.1 sslrootcert=/etc/patroni/tls/ca.crt sslmode=verify-full" -c "SELECT pid, ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid();"
+docker exec -u postgres patroni1 psql "host=127.0.0.1 sslrootcert=/etc/patroni/tls/ca.crt sslmode=verify-full password=postgres" -c "SELECT pid, ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid();"
 ```
 
 ### TLS layout
