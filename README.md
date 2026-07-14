@@ -115,22 +115,13 @@ docker compose down -v
 
 Same shape as variant 2, but every connection is encrypted: etcd peer + client
 HTTPS, Patroni REST HTTPS, PostgreSQL with `ssl=on` and only `hostssl` rules
-in `pg_hba.conf` (so plain TCP is rejected). As with variant 2, nothing is
-published on the host.
+in `pg_hba.conf` (so plain TCP is rejected). Nothing is published on the host.
 
-The TLS compose file bind-mounts `./tls/` onto `/mnt/tls-host:ro`; the
-entrypoint scripts stage the certs into `/etc/etcd/tls/`,
-`/etc/patroni/tls/`, and `/etc/pgbackrest/tls/` with the perms each
-service needs: certs mode 0644, keys mode 0600 owned by `postgres`
-(etcd runs as root and is fine with looser perms; PostgreSQL refuses
-to start with more-open key files; pgbackrest refuses keys with
-group/world bits set). It also bind-mounts `./patroni/tls.yml` over
-the in-image solo patroni config, and `./pgbackrest/repo.conf` over
-the in-image pgbackrest client config for the `pgbackrest` repo server
-container.
+The plain and TLS compose files use the same container names and named
+volumes, so `down -v` variant 2 before `up`-ing variant 3:
 
 ```sh
-./generate-certs.sh                          # only if tls/ doesn't exist yet
+docker compose down -v
 docker compose -f docker-compose.tls.yml up -d
 docker compose -f docker-compose.tls.yml ps
 ```
@@ -138,39 +129,10 @@ docker compose -f docker-compose.tls.yml ps
 Sanity-check that everything is actually encrypted:
 
 ```sh
-docker exec -it etcd1 etcdctl \
-  --endpoints=https://127.0.0.1:2379 \
-  --cacert=/etc/etcd/tls/ca.crt \
-  --cert=/etc/etcd/tls/server.crt \
-  --key=/etc/etcd/tls/server.key \
-  member list -w table
-
-docker exec patroni1 curl --cacert /etc/patroni/tls/ca.crt \
-  https://localhost:8008/cluster | jq
-
-docker exec -it -u postgres patroni1 bash -c '
-  PGSSLROOTCERT=/etc/patroni/tls/ca.crt \
-  psql "host=127.0.0.1 port=5432 user=postgres password=postgres \
-        dbname=postgres sslmode=verify-full" \
-  -c "SELECT pid, ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid();"'
+docker exec etcd1 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/etcd/tls/ca.crt --cert=/etc/etcd/tls/server.crt --key=/etc/etcd/tls/server.key member list -w table
+docker exec patroni1 patronictl -c /etc/patroni/patroni.yml list
+docker exec -u postgres patroni1 psql "host=127.0.0.1 sslrootcert=/etc/patroni/tls/ca.crt sslmode=verify-full" -c "SELECT pid, ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid();"
 ```
-
-The plain and TLS compose files use the same container names and named
-volumes, so `down -v` one before `up` of the other:
-
-```sh
-docker compose down -v                                  # tear down plain
-docker compose -f docker-compose.tls.yml up -d          # bring up TLS
-```
-
-Regenerate certs without rebuilding the image:
-
-```sh
-./generate-certs.sh
-docker compose -f docker-compose.tls.yml restart
-```
-
-CA is good for 10 years, leaf cert for 1 year.
 
 ### TLS layout
 
@@ -194,7 +156,7 @@ cert (Patroni → etcd, pgbackrest client → pgbackrest repo server).
 
 The TLS compose file runs a `pgbackrest` repo server container. Patroni
 containers just run the `pgbackrest` client, which talks to the repo
-server over mTLS (`repo1-host-type=tls`) and reads the local PG via
+server over mutual TLS (`repo1-host-type=tls`) and reads the local PG via
 `pg1-path` only — `pg-socket-path`, `pg-user`, and `pg-database` all
 default to the OS user / standard socket directory / `postgres`, so
 the `[patroni]` stanza stays minimal. The repo server is a pure file
@@ -249,9 +211,7 @@ docker exec patroni-lab patronictl -c /etc/patroni/patroni.yml list    # solo
 
 # Write a row, then read it back from a replica to see replication working.
 docker exec -u postgres patroni1 psql -c "CREATE DATABASE demo;"
-docker exec -u postgres patroni1 psql -d demo -c \
-  "CREATE TABLE t (id int PRIMARY KEY, note text);
-   INSERT INTO t VALUES (1, 'hello from the leader');"
+docker exec -u postgres patroni1 psql -d demo -c "CREATE TABLE t (id int PRIMARY KEY, note text); INSERT INTO t VALUES (1, 'hello from the leader');"
 docker exec -u postgres patroni2 psql -d demo -c "SELECT * FROM t;"     # streaming replica
 
 # Stop the leader and watch a replica get promoted (multi-node only).
@@ -286,7 +246,7 @@ docker exec patroni1 patronictl -c /etc/patroni/patroni.yml resume
   `docker-compose.tls.yml`.
 - `pgbackrest/client.conf` — pgbackrest config baked into the image.
   Patroni containers use this to talk to the pgbackrest repo server
-  named `pgbackrest` over mTLS, with just `pg1-path` set explicitly
+  named `pgbackrest` over mutual TLS, with just `pg1-path` set explicitly
   (socket path / user / database all default).
 - `pgbackrest/repo.conf` — pgbackrest config for the repo server
   container. Bind-mounted over the client config by the TLS compose.
