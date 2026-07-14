@@ -99,8 +99,8 @@ rely on it — check `patronictl list`).
 ```sh
 docker exec etcd1 etcdctl member list -w table
 docker exec patroni1 patronictl -c /etc/patroni/patroni.yml list
-docker exec -u postgres <leader>   psql    # whichever node is leader
-docker exec -u postgres <replica>  psql    # whichever node is replica
+docker exec -u postgres patroni1 psql -tAc "SELECT pg_is_in_recovery();"    # leader returns f
+docker exec -u postgres patroni2 psql -tAc "SELECT pg_is_in_recovery();"    # replica returns t
 ```
 
 Wipe:
@@ -249,18 +249,17 @@ docker exec patroni1 patronictl -c /etc/patroni/patroni.yml list      # multi-no
 docker exec patroni-lab patronictl -c /etc/patroni/patroni.yml list    # solo
 
 # Write a row, then read it back from a replica to see replication working.
-docker exec -it -u postgres <container> psql -c "CREATE DATABASE demo;"
-docker exec -it -u postgres <container> psql -d demo -c \
+docker exec -u postgres patroni1 psql -c "CREATE DATABASE demo;"
+docker exec -u postgres patroni1 psql -d demo -c \
   "CREATE TABLE t (id int PRIMARY KEY, note text);
    INSERT INTO t VALUES (1, 'hello from the leader');"
+docker exec -u postgres patroni2 psql -d demo -c "SELECT * FROM t;"     # streaming replica
 
 # Stop the leader and watch a replica get promoted (multi-node only).
 docker exec patroni1 patronictl -c /etc/patroni/patroni.yml pause
 docker exec patroni2 patronictl -c /etc/patroni/patroni.yml list     # patroni2 is now Leader
 docker exec patroni1 patronictl -c /etc/patroni/patroni.yml resume
 ```
-
-Replace `<container>` with `patroni-lab` (variant 1) or `patroni1` (variants 2 and 3).
 
 ---
 
