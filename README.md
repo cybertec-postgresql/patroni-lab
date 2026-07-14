@@ -55,8 +55,14 @@ Wait ~15s for PostgreSQL to initialize, then:
 docker exec patroni-lab patronictl -c /etc/patroni/patroni.yml list
 docker exec -u postgres patroni-lab psql -c "SELECT pg_is_in_recovery();"
 docker exec patroni-lab etcdctl endpoint health
-docker logs patroni-lab         # supervisord + patroni + pg logs, all in one stream
+docker exec patroni-lab tail /var/log/etcd.log        # supervisord captures etcd stdout/stderr
+docker exec patroni-lab tail /var/log/patroni.log     # supervisord captures patroni stdout/stderr
+docker exec patroni-lab tail /var/log/postgresql.log  # PG's own logging_collector
 ```
+
+`docker logs patroni-lab` only shows the supervisord process itself
+(supervisord's own logfile is `/dev/null`); the actual etcd, patroni,
+and PostgreSQL logs are files in `/var/log/` inside the container.
 
 Sandbox credentials (see `patroni/solo.yml`): `postgres` / `postgres` for the
 superuser and replication, `postgres` / `postgres` for pg_hba `peer` over
