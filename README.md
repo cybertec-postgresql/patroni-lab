@@ -14,7 +14,7 @@ Do not run this configuration in production.
 | **Plain** | [`docker run`](#variant-1-single-node-with-docker-run) | [`docker compose`](#variant-2-multi-node-plain-with-docker-compose) |
 | **TLS**   | _not provided_ | [`docker compose -f docker-compose.tls.yml`](#variant-3-multi-node-tls-with-docker-compose) |
 
-All three use the same `patroni-lab:latest` image. The compose files differ
+All three use the same `containers.cybertec.at/cybertec-academy/patroni-lab:latest` image. The compose files differ
 in which `patroni/<variant>.yml` they bind-mount and which ports / env vars
 they set; the TLS compose additionally bind-mounts `./tls/` (for certs) and
 `./pgbackrest/repo.conf` (over the in-image client config) on the pgbackrest
@@ -31,7 +31,7 @@ inside the image and are reached via `docker exec`.
 Build the image once (used by every variant):
 
 ```sh
-docker build -t patroni-lab:latest .
+docker build -t containers.cybertec.at/cybertec-academy/patroni-lab:latest .
 ```
 
 ---
@@ -46,7 +46,7 @@ in the Dockerfile do all the work. Everything else (`psql`, `etcdctl`,
 needed on the host.
 
 ```sh
-docker run -d --name patroni-lab patroni-lab:latest
+docker run -d --name patroni-lab containers.cybertec.at/cybertec-academy/patroni-lab:latest
 ```
 
 Wait ~15s for PostgreSQL to initialize, then:

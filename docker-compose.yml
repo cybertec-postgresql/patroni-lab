@@ -2,7 +2,7 @@ x-image: &image
   build:
     context: .
     dockerfile: Dockerfile
-  image: patroni-lab:latest
+  image: containers.cybertec.at/cybertec-academy/patroni-lab:latest
 
 x-etcd-common: &etcd-common
   <<: *image
