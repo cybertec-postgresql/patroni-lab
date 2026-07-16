@@ -82,7 +82,7 @@ services:
     container_name: patroni1
     hostname: patroni1
     volumes:
-      - ./patroni/multi.yml:/etc/patroni/patroni.yml:ro
+      - ./patroni/multi.yml:/etc/patroni/patroni.yml:ro,z
       - patroni1_data:/var/lib/postgresql/18
     environment:
       PATRONI_NAME: patroni1
@@ -94,7 +94,7 @@ services:
     container_name: patroni2
     hostname: patroni2
     volumes:
-      - ./patroni/multi.yml:/etc/patroni/patroni.yml:ro
+      - ./patroni/multi.yml:/etc/patroni/patroni.yml:ro,z
       - patroni2_data:/var/lib/postgresql/18
     environment:
       PATRONI_NAME: patroni2

@@ -84,7 +84,7 @@ services:
     container_name: etcd1
     hostname: etcd1
     volumes:
-      - ./tls:/mnt/tls-host:ro
+      - ./tls:/mnt/tls-host:ro,z
       - etcd1_data:/var/lib/etcd
     environment:
       <<: *etcd-base-env
@@ -97,7 +97,7 @@ services:
     container_name: etcd2
     hostname: etcd2
     volumes:
-      - ./tls:/mnt/tls-host:ro
+      - ./tls:/mnt/tls-host:ro,z
       - etcd2_data:/var/lib/etcd
     environment:
       <<: *etcd-base-env
@@ -110,7 +110,7 @@ services:
     container_name: etcd3
     hostname: etcd3
     volumes:
-      - ./tls:/mnt/tls-host:ro
+      - ./tls:/mnt/tls-host:ro,z
       - etcd3_data:/var/lib/etcd
     environment:
       <<: *etcd-base-env
@@ -123,8 +123,8 @@ services:
     container_name: patroni1
     hostname: patroni1
     volumes:
-      - ./tls:/mnt/tls-host:ro
-      - ./patroni/tls.yml:/etc/patroni/patroni.yml:ro
+      - ./tls:/mnt/tls-host:ro,z
+      - ./patroni/tls.yml:/etc/patroni/patroni.yml:ro,z
       - patroni1_data:/var/lib/postgresql/18
     environment:
       PATRONI_NAME: patroni1
@@ -136,8 +136,8 @@ services:
     container_name: patroni2
     hostname: patroni2
     volumes:
-      - ./tls:/mnt/tls-host:ro
-      - ./patroni/tls.yml:/etc/patroni/patroni.yml:ro
+      - ./tls:/mnt/tls-host:ro,z
+      - ./patroni/tls.yml:/etc/patroni/patroni.yml:ro,z
       - patroni2_data:/var/lib/postgresql/18
     environment:
       PATRONI_NAME: patroni2
@@ -155,8 +155,8 @@ services:
     container_name: pgbackrest
     hostname: pgbackrest
     volumes:
-      - ./tls:/mnt/tls-host:ro
-      - ./pgbackrest/repo.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - ./tls:/mnt/tls-host:ro,z
+      - ./pgbackrest/repo.conf:/etc/pgbackrest/pgbackrest.conf:ro,z
       - pgbackrest_repo:/var/lib/pgbackrest
 
 volumes:
